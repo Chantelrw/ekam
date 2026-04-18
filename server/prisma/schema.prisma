@@ -1,0 +1,449 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Ekam — Prisma Schema
+// PostgreSQL + Prisma ORM
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  SUPER_HERO
+  TEAM_LEAD
+  MEMBER
+  CUSTOMER_SANDBOX
+  CUSTOMER_PAYING
+}
+
+enum SubRole {
+  DEVELOPER
+  ANALYST
+  TESTER
+  DEBUGGER
+  SOLVER        // AI-suggested for SUPER_HERO tier
+}
+
+enum TaskStatus {
+  TODO
+  WIP
+  DONE
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ServerEnv {
+  PROD
+  STAGING
+  DEV
+}
+
+enum ServerStatus {
+  ACTIVE
+  DOWN
+  MAINTENANCE
+  UNKNOWN
+}
+
+enum NotificationPref {
+  ALL
+  FAILURES_ONLY
+  DIGEST_ONLY
+}
+
+enum DigestItemType {
+  BUILD_PASSED
+  DEPLOY_SUCCEEDED
+  TEST_PASSED
+  PIPELINE_STARTED
+  INCIDENT_RESOLVED
+  SERVER_BLIP
+}
+
+enum PipelineEventType {
+  PUSH
+  PULL_REQUEST
+  DEPLOYMENT
+  BUILD
+  TEST
+}
+
+enum PipelineStatus {
+  PENDING
+  RUNNING
+  PASSED
+  FAILED
+  CANCELLED
+}
+
+enum UrgencyLevel {
+  IMMEDIATE
+  DIGEST
+}
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  DELETED
+  ASSIGNED
+  STATUS_CHANGED
+  ESCALATED
+  RESOLVED
+  REGISTERED
+  CONNECTED
+  DISCONNECTED
+}
+
+enum RepoProvider {
+  GITHUB
+  GITLAB
+}
+
+enum SessionState {
+  IDLE
+  AWAITING_SERVER_NAME
+  AWAITING_SERVER_HOST
+  AWAITING_SERVER_ENV
+  AWAITING_MONITORING_KEY
+  AWAITING_SERVER_ASSIGNEE
+  AWAITING_GITHUB_REPO
+  AWAITING_GITHUB_BRANCHES
+  AWAITING_GITHUB_EVENTS
+  AWAITING_GITLAB_TOKEN
+  AWAITING_GITLAB_REPO
+  AWAITING_GITLAB_BRANCHES
+  CONFIRMING_SERVER_REGISTRATION
+  CONFIRMING_REPO_CONNECTION
+}
+
+// ─── USERS ───────────────────────────────────────────────────────────────────
+
+model User {
+  id               String           @id @default(uuid())
+  phone            String           @unique
+  name             String
+  role             Role             @default(MEMBER)
+  subRole          SubRole?
+  team             String?          // e.g. "platform", "growth", "infra"
+  notificationPref NotificationPref @default(ALL)
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  // Relations
+  assignedTasks       Task[]           @relation("TaskAssignee")
+  createdTasks        Task[]           @relation("TaskCreator")
+  tickets             Ticket[]         @relation("TicketAssignee")
+  createdTickets      Ticket[]         @relation("TicketCreator")
+  escalationsHandled  Escalation[]     @relation("EscalationHandler")
+  registeredServers   Server[]         @relation("ServerRegistrar")
+  serverAssignments   Server[]         @relation("ServerAssignee")
+  connectedRepos      RepoConnection[] @relation("RepoConnector")
+  invitesCreated      InviteToken[]    @relation("InviteCreator")
+  digestQueue         DigestItem[]
+  activityLog         ActivityLog[]
+  messages            ConversationMessage[]
+  session             Session?
+
+  @@index([phone])
+  @@index([role])
+  @@index([team])
+}
+
+// ─── SESSION STATE ────────────────────────────────────────────────────────────
+// Tracks mid-conversation state per user (e.g. "awaiting server host")
+// Also holds partial data being collected before commit
+
+model Session {
+  id          String       @id @default(uuid())
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id])
+  state       SessionState @default(IDLE)
+  // Temporary storage for multi-step flows (JSON blob)
+  // e.g. { serverName: "api-gateway", host: "api.internal.com" }
+  draft       Json?
+  updatedAt   DateTime     @updatedAt
+
+  @@index([userId])
+}
+
+// ─── TASKS ───────────────────────────────────────────────────────────────────
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  title       String
+  status      TaskStatus @default(TODO)
+  team        String?
+  createdById String
+  createdBy   User       @relation("TaskCreator", fields: [createdById], references: [id])
+  assigneeId  String?
+  assignee    User?      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  activityLog ActivityLog[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@index([team])
+}
+
+// ─── TICKETS ─────────────────────────────────────────────────────────────────
+// Customer support tickets. Each ticket has a thread of messages
+// (the full iMessage conversation) and can escalate to an LE.
+
+model Ticket {
+  id           Int            @id @default(autoincrement())
+  title        String
+  description  String
+  status       TicketStatus   @default(OPEN)
+  priority     TicketPriority @default(MEDIUM)
+  createdById  String
+  createdBy    User           @relation("TicketCreator", fields: [createdById], references: [id])
+  assigneeId   String?
+  assignee     User?          @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  resolvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  messages     TicketMessage[]
+  escalation   Escalation?
+  activityLog  ActivityLog[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@index([createdById])
+  @@index([priority])
+}
+
+// Individual messages in a ticket thread
+// Stores the full conversation so Claude can compile escalation summaries
+model TicketMessage {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int
+  ticket    Ticket   @relation(fields: [ticketId], references: [id])
+  fromPhone String
+  body      String
+  // true = sent by the user, false = sent by the bot
+  isUser    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+// ─── ESCALATIONS ─────────────────────────────────────────────────────────────
+// Created when a customer requests human contact or SLA is breached.
+// Stores Claude's compiled summary + who was notified.
+
+model Escalation {
+  id             Int      @id @default(autoincrement())
+  ticketId       Int      @unique
+  ticket         Ticket   @relation(fields: [ticketId], references: [id])
+  handlerId      String?
+  handler        User?    @relation("EscalationHandler", fields: [handlerId], references: [id])
+  // Claude-generated summary of the conversation + solutions tried
+  summary        String
+  // JSON array of phone numbers that were notified
+  notifiedPhones Json
+  resolvedAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  @@index([ticketId])
+  @@index([handlerId])
+}
+
+// ─── SERVERS ─────────────────────────────────────────────────────────────────
+// Servers registered via iMessage. Monitoring key is stored in secrets
+// manager — only the reference ID lives here.
+
+model Server {
+  id              Int          @id @default(autoincrement())
+  name            String       @unique  // e.g. "api-gateway-prod"
+  host            String               // e.g. "api.internal.linqapp.com"
+  env             ServerEnv
+  status          ServerStatus @default(UNKNOWN)
+  uptimePercent   Float?
+  lastCheckedAt   DateTime?
+  // Reference ID into secrets manager — NOT the raw key
+  monitoringKeyRef String?
+  registeredById  String
+  registeredBy    User         @relation("ServerRegistrar", fields: [registeredById], references: [id])
+  assigneeId      String?
+  assignee        User?        @relation("ServerAssignee", fields: [assigneeId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  incidents       Incident[]
+  activityLog     ActivityLog[]
+
+  @@index([env])
+  @@index([status])
+  @@index([assigneeId])
+}
+
+// ─── INCIDENTS ───────────────────────────────────────────────────────────────
+
+model Incident {
+  id          Int       @id @default(autoincrement())
+  serverId    Int
+  server      Server    @relation(fields: [serverId], references: [id])
+  description String
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([serverId])
+  @@index([resolvedAt])
+}
+
+// ─── REPO CONNECTIONS ────────────────────────────────────────────────────────
+// GitHub / GitLab repos connected by an LE.
+// OAuth tokens stored in secrets manager — only reference ID here.
+
+model RepoConnection {
+  id              Int          @id @default(autoincrement())
+  provider        RepoProvider
+  repoFullName    String       // e.g. "linq-team/api"
+  // JSON array of branch patterns — e.g. ["main", "release/*"]
+  branchFilter    Json
+  // JSON array of event types — e.g. ["push", "deployment"]
+  eventTypes      Json
+  webhookId       String?      // ID of the installed webhook on GitHub/GitLab
+  // Reference ID into secrets manager for OAuth token
+  tokenRef        String
+  isActive        Boolean      @default(true)
+  connectedById   String
+  connectedBy     User         @relation("RepoConnector", fields: [connectedById], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  pipelineEvents  PipelineEvent[]
+
+  @@unique([provider, repoFullName])
+  @@index([connectedById])
+  @@index([isActive])
+}
+
+// ─── PIPELINE EVENTS ─────────────────────────────────────────────────────────
+// Inbound events from GitHub / GitLab webhooks.
+// Classified as immediate or digest on arrival.
+
+model PipelineEvent {
+  id           Int               @id @default(autoincrement())
+  repoId       Int
+  repo         RepoConnection    @relation(fields: [repoId], references: [id])
+  eventType    PipelineEventType
+  branch       String
+  status       PipelineStatus
+  urgency      UrgencyLevel
+  commitSha    String?
+  commitMsg    String?
+  authorName   String?
+  durationSecs Int?
+  rawPayload   Json              // full webhook payload for reference
+  notifiedAt   DateTime?
+  createdAt    DateTime          @default(now())
+
+  @@index([repoId])
+  @@index([urgency])
+  @@index([status])
+  @@index([branch])
+  @@index([createdAt])
+}
+
+// ─── DIGEST QUEUE ────────────────────────────────────────────────────────────
+// Low-urgency events queued for the EOD summary.
+// Cron job drains this table at end of day per recipient.
+
+model DigestItem {
+  id          Int            @id @default(autoincrement())
+  recipientId String
+  recipient   User           @relation(fields: [recipientId], references: [id])
+  itemType    DigestItemType
+  detail      String         // human-readable detail for Claude to summarise
+  metadata    Json?          // optional extra data (repo name, server name, etc.)
+  sentAt      DateTime?      // null = not yet sent
+  createdAt   DateTime       @default(now())
+
+  @@index([recipientId])
+  @@index([sentAt])
+  @@index([createdAt])
+}
+
+// ─── ACTIVITY LOG ────────────────────────────────────────────────────────────
+// Append-only audit trail for tasks, tickets, servers.
+// Powers the dashboard activity feed.
+
+model ActivityLog {
+  id        Int            @id @default(autoincrement())
+  action    ActivityAction
+  actorId   String?
+  actor     User?          @relation(fields: [actorId], references: [id])
+  detail    String?
+  // Polymorphic — at most one of these will be set
+  taskId    Int?
+  task      Task?          @relation(fields: [taskId], references: [id])
+  ticketId  Int?
+  ticket    Ticket?        @relation(fields: [ticketId], references: [id])
+  serverId  Int?
+  server    Server?        @relation(fields: [serverId], references: [id])
+  createdAt DateTime       @default(now())
+
+  @@index([actorId])
+  @@index([taskId])
+  @@index([ticketId])
+  @@index([serverId])
+  @@index([createdAt])
+}
+
+// ─── CONVERSATION MESSAGE ────────────────────────────────────────────────────────────
+// Records conversation summary to give ekam context.
+
+model ConversationMessage {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String   // "user" or "assistant"
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ─── INVITE TOKEN ────────────────────────────────────────────────────────────
+// Records share link used to add LEs.
+
+model InviteToken {
+  id          String   @id @default(uuid())
+  token       String   @unique @default(uuid())
+  role        String
+  team        String?
+  createdById String
+  createdBy   User     @relation("InviteCreator", fields: [createdById], references: [id])
+  used        Boolean  @default(false)
+  usedByPhone String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([token])
+}

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Join Ekam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #060a0e;
+      --surface:  #0a1018;
+      --elevated: #0e1620;
+      --border:   #1a2a38;
+      --cyan:     #00d4ff;
+      --cyan-dim: #00d4ff18;
+      --cyan-mid: #00d4ff44;
+      --green:    #00e676;
+      --red:      #ff6b6b;
+      --text:     #e8f4f8;
+      --muted:    #4a6a7a;
+      --mono:     'JetBrains Mono', monospace;
+      --sans:     'Space Grotesk', sans-serif;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.3;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 0 60px #00d4ff08, 0 24px 48px #00000060;
+      text-align: center;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--cyan);
+    }
+
+    .invite-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--cyan-dim);
+      border: 1px solid var(--cyan-mid);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--cyan);
+      letter-spacing: 0.06em;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 32px;
+    }
+
+    .role-card {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .role-label {
+      font-size: 10px;
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .role-value {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--cyan);
+    }
+
+    .team-value {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: var(--mono);
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      background: var(--cyan);
+      color: #060a0e;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.15s, transform 0.1s;
+      margin-bottom: 12px;
+    }
+
+    .btn:hover  { opacity: 0.9; }
+    .btn:active { transform: scale(0.99); }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 16px;
+    }
+
+    .expiry {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 8px;
+    }
+
+    .error-state {
+      text-align: center;
+    }
+
+    .error-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .error-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--red);
+      margin-bottom: 8px;
+    }
+
+    .error-msg {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    #loading {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <!-- Logo -->
+    <div class="logo">
+      <svg width="28" height="32" viewBox="0 0 28 32">
+        <polygon points="14,1 27,31 1,31" fill="none" stroke="#00d4ff" stroke-width="1.8"/>
+        <polygon points="14,9 23,28 5,28" fill="none" stroke="#00d4ff" stroke-width="0.6" opacity="0.25"/>
+        <circle cx="14" cy="22" r="4" fill="#00d4ff"/>
+        <circle cx="14" cy="22" r="1.8" fill="#060a0e"/>
+        <circle cx="14" cy="1" r="1.8" fill="#00d4ff" opacity="0.85"/>
+      </svg>
+      <span class="logo-text">EK△M</span>
+    </div>
+
+    <div id="loading">Validating invite...</div>
+    <div id="content" style="display:none"></div>
+  </div>
+
+  <script>
+    const token = window.location.pathname.split('/join/')[1];
+
+    async function load() {
+      try {
+        const res = await fetch(`/api/invite/${token}`);
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          showError(data.error || 'Invalid invite link');
+          return;
+        }
+
+        showInvite(data);
+      } catch (err) {
+        showError('Could not load invite. Please try again.');
+      }
+    }
+
+    function showError(msg) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('content').style.display = 'block';
+      document.getElementById('content').innerHTML = `
+        <div class="error-state">
+          <div class="error-icon">⚠</div>
+          <div class="error-title">Invalid Invite</div>
+          <div class="error-msg">${msg}</div>
+        </div>
+      `;
+    }
+
+    function showInvite(data) {
+      document.getElementById('loading').style.display = 'none';
+      const content = document.getElementById('content');
+      content.style.display = 'block';
+
+      const roleLabel = data.role === 'SUPER_HERO' ? 'Super Hero' :
+                        data.role === 'TEAM_LEAD'  ? 'Team Lead'  : 'Member';
+
+      const prefilledMsg = data.role === 'SUPER_HERO'
+        ? `Hi, I'm a super hero joining the Linq team, can you help me onboard? invite:${token}`
+        : `Hi, I'm joining the ${data.team} team as a ${roleLabel.toLowerCase()}, can you help me onboard? invite:${token}`;
+
+      const smsLink = `sms:${data.linqNumber}?body=${encodeURIComponent(prefilledMsg)}`;
+
+      const expiresIn = Math.floor((new Date(data.expiresAt) - Date.now()) / 3600000);
+
+      content.innerHTML = `
+        <div class="invite-badge">
+          <span>●</span> YOU'VE BEEN INVITED
+        </div>
+        <h1>Join the Linq team</h1>
+        <p class="subtitle">
+          You've been invited to join Ekam — the Linq ops agent.
+          Tap below to start your onboarding over iMessage.
+        </p>
+        <div class="role-card">
+          <div class="role-label">Your role</div>
+          <div class="role-value">${roleLabel}</div>
+          ${data.team ? `<div class="team-value">${data.team} team</div>` : '<div class="team-value">All teams</div>'}
+        </div>
+        <a href="${smsLink}" class="btn">
+          Open in Messages →
+        </a>
+        <div class="hint">Opens your default messages app with a pre-filled message</div>
+        <div class="hint">Opens your default messages app with a pre-filled message</div>
+        <div class="hint" style="margin-top:8px; color: #2a4a5a;">
+            First time? You may receive an activation message — just wait a moment and Ekam will respond automatically.
+        </div>
+        <div class="expiry">Link expires in ${expiresIn} hour${expiresIn !== 1 ? 's' : ''}</div>
+      `;
+    }
+
+    load();
+  </script>
+</body>
+</html>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect GitHub — Ekam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #060a0e;
+      --surface:   #0a1018;
+      --elevated:  #0e1620;
+      --border:    #1a2a38;
+      --border-hi: #00d4ff44;
+      --cyan:      #00d4ff;
+      --cyan-dim:  #00d4ff18;
+      --cyan-mid:  #00d4ff44;
+      --green:     #00e676;
+      --red:       #ff6b6b;
+      --text:      #e8f4f8;
+      --muted:     #4a6a7a;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Space Grotesk', sans-serif;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.3;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 0 60px #00d4ff08, 0 24px 48px #00000060;
+    }
+
+    /* Logo */
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo svg {
+      flex-shrink: 0;
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--cyan);
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 28px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 6px;
+      letter-spacing: -0.01em;
+    }
+
+    .header p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .header p a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+
+    .header p a:hover {
+      text-decoration: underline;
+    }
+
+    /* Security badge */
+    .security-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--cyan-dim);
+      border: 1px solid var(--cyan-mid);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 28px;
+      font-size: 12px;
+      color: var(--cyan);
+      font-family: var(--mono);
+      letter-spacing: 0.02em;
+    }
+
+    .security-badge svg {
+      flex-shrink: 0;
+    }
+
+    /* Form */
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    input {
+      width: 100%;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input::placeholder {
+      color: var(--muted);
+    }
+
+    input:focus {
+      border-color: var(--cyan-mid);
+      box-shadow: 0 0 0 3px var(--cyan-dim);
+    }
+
+    .input-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: var(--mono);
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 24px 0;
+    }
+
+    /* Advanced toggle */
+    .advanced-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      padding: 0;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      transition: color 0.15s;
+    }
+
+    .advanced-toggle:hover { color: var(--text); }
+
+    .advanced-toggle .chevron {
+      transition: transform 0.2s;
+      display: inline-block;
+    }
+
+    .advanced-toggle.open .chevron {
+      transform: rotate(180deg);
+    }
+
+    .advanced-fields {
+      display: none;
+    }
+
+    .advanced-fields.open {
+      display: block;
+    }
+
+    /* Submit button */
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--cyan);
+      color: #060a0e;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      margin-top: 8px;
+      letter-spacing: 0.02em;
+    }
+
+    .btn:hover  { opacity: 0.9; }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Status messages */
+    .status {
+      display: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      margin-top: 16px;
+      font-family: var(--mono);
+    }
+
+    .status.success {
+      display: block;
+      background: #00e67618;
+      border: 1px solid #00e67644;
+      color: var(--green);
+    }
+
+    .status.error {
+      display: block;
+      background: #ff6b6b18;
+      border: 1px solid #ff6b6b44;
+      color: var(--red);
+    }
+
+    .status.loading {
+      display: block;
+      background: var(--cyan-dim);
+      border: 1px solid var(--cyan-mid);
+      color: var(--cyan);
+    }
+
+    /* Scopes list */
+    .scopes {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .scope-tag {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+
+    <!-- Logo -->
+    <div class="logo">
+      <svg width="28" height="32" viewBox="0 0 28 32">
+        <polygon points="14,1 27,31 1,31" fill="none" stroke="#00d4ff" stroke-width="1.8"/>
+        <polygon points="14,9 23,28 5,28" fill="none" stroke="#00d4ff" stroke-width="0.6" opacity="0.25"/>
+        <circle cx="14" cy="22" r="4" fill="#00d4ff"/>
+        <circle cx="14" cy="22" r="1.8" fill="#060a0e"/>
+        <circle cx="14" cy="1" r="1.8" fill="#00d4ff" opacity="0.85"/>
+      </svg>
+      <span class="logo-text">EKAM</span>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+      <h1>Connect GitHub Repository</h1>
+      <p>
+        Link a repo to start tracking deployments, builds, and pull requests.
+        Need a token? <a href="https://github.com/settings/tokens/new?scopes=repo,admin:repo_hook" target="_blank">Generate one on GitHub →</a>
+      </p>
+    </div>
+
+    <!-- Security badge -->
+    <div class="security-badge">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M7 1L2 3v4c0 2.8 2.1 5.4 5 6 2.9-.6 5-3.2 5-6V3L7 1z" stroke="#00d4ff" stroke-width="1.2" fill="none"/>
+        <path d="M5 7l1.5 1.5L9 5.5" stroke="#00d4ff" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      Token stored in Doppler — never logged or sent over SMS
+    </div>
+
+    <!-- Form -->
+    <form id="connect-form">
+      <div class="form-group">
+        <label>GitHub Personal Access Token</label>
+        <input
+          type="password"
+          id="token"
+          placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        />
+        <div class="input-hint">Required scopes:</div>
+        <div class="scopes">
+          <span class="scope-tag">repo</span>
+          <span class="scope-tag">admin:repo_hook</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Repository</label>
+        <input
+          type="text"
+          id="repo"
+          placeholder="owner/repo-name"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        />
+        <div class="input-hint">e.g. linq-team/api or your-username/your-repo</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <button type="button" class="advanced-toggle" id="advanced-toggle">
+        <span class="chevron">▾</span>
+        Advanced options
+      </button>
+
+      <div class="advanced-fields" id="advanced-fields">
+        <div class="form-group">
+          <label>Branches to track</label>
+          <input
+            type="text"
+            id="branches"
+            placeholder="main, release/*"
+            value="main"
+          />
+          <div class="input-hint">Comma-separated branch names or patterns</div>
+        </div>
+
+        <div class="form-group">
+          <label>Events to track</label>
+          <input
+            type="text"
+            id="events"
+            placeholder="push, pull_request, deployment"
+            value="push, pull_request, deployment"
+          />
+          <div class="input-hint">Comma-separated event types</div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn" id="submit-btn">Connect Repository</button>
+    </form>
+
+    <div class="status" id="status"></div>
+
+  </div>
+
+  <script>
+    // Get userId from query string
+    const params = new URLSearchParams(window.location.search);
+    const userId = params.get('user');
+
+    // Advanced toggle
+    const toggle = document.getElementById('advanced-toggle');
+    const fields = document.getElementById('advanced-fields');
+    toggle.addEventListener('click', () => {
+      toggle.classList.toggle('open');
+      fields.classList.toggle('open');
+    });
+
+    // Form submit
+    document.getElementById('connect-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const token    = document.getElementById('token').value.trim();
+      const repo     = document.getElementById('repo').value.trim();
+      const branches = document.getElementById('branches').value.trim();
+      const events   = document.getElementById('events').value.trim();
+      const status   = document.getElementById('status');
+      const btn      = document.getElementById('submit-btn');
+
+      if (!userId) {
+        status.className = 'status error';
+        status.textContent = 'Invalid link — missing user ID. Please use the link Ekam sent you.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Connecting...';
+      status.className = 'status loading';
+      status.textContent = 'Verifying token and connecting repo...';
+
+      try {
+        const res = await fetch('/api/connect/github', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, token, repoFullName: repo, branches, events }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Connection failed');
+        }
+
+        status.className = 'status success';
+        status.textContent = `✅ ${data.repo} connected. Check your messages — Ekam will confirm shortly.`;
+        btn.textContent = 'Connected';
+
+      } catch (err) {
+        status.className = 'status error';
+        status.textContent = `❌ ${err.message}`;
+        btn.disabled = false;
+        btn.textContent = 'Connect Repository';
+      }
+    });
+  </script>
+</body>
+</html>
