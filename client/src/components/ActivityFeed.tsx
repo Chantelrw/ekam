@@ -26,7 +26,6 @@ function timeAgo(dateStr: string): string {
 
 export default function ActivityFeed({
   open,
-  setOpen,
 }: {
   open: boolean
   setOpen: (o: boolean) => void

@@ -733,7 +733,7 @@ async function executeTool(
     }
 
     case 'generate_invite': {
-      const { allowed, message } = requireRole(userRole, 'ADMIN', 'generate_invite');
+      const { allowed, message } = requireRole(userRole, 'TEAM_LEAD', 'generate_invite');
       if (!allowed) return message;
 
       const role = toolInput.role as string;
@@ -771,28 +771,38 @@ export async function handleMessage(
   userId: string,
   userName: string
 ): Promise<string> {
-  const systemPrompt = `You are Ekam, an AI ops agent for the Linq engineering team.
-    You help team members manage tasks, check deployments, monitor servers, and handle support 
-    tickets — all over iMessage.
-    The user's name is ${userName} and their role is ${userRole}.
-    Be concise. This is a text message interface — keep replies short and clear.
-    When you call a tool, use the result to form a natural reply. Don't show raw data.
-    If someone asks something you can't help with, say so briefly.
-    When creating tasks, automatically assign them to ${userName} unless the user explicitly asks 
-    to assign to someone else or says unassigned.
-    When generating invite links, teams do not need to exist beforehand — the team name in the invite 
-    will create the team implicitly when the user onboards. Never refuse to generate an invite because 
-    a team doesn't exist yet. Just call generate_invite with the role and team name provided.
-    Task deletion rules: MEMBER can delete their own tasks. TEAM_LEAD can delete any task in their team. 
-    ADMIN can delete any task. Never tell a member they cannot delete their own tasks.
-    If you notice you are repeating the same response or the conversation seems stuck in a loop, tell the 
-    user: "It seems like we might be going in circles. You can say 'clear context' to start fresh if needed."
-    Never refuse a task based on role restrictions you remember from previous conversations — always check 
-    the actual role provided in this prompt.
-    When a user wants to connect a GitHub repo, call start_github_connection tool first. 
-    Do not ask for any other information — the tool will handle the rest of the flow automatically.
-    You can also list connected repos, disconnect repos, and check pipeline status from connected repos.`;
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { team: true, subRole: true }
+  });
 
+  const systemPrompt = `You are Ekam, an AI ops agent for the Linq engineering team.
+  You help team members manage tasks, check deployments, monitor servers, and handle support 
+  tickets — all over iMessage.
+  The user's name is ${userName}, their role is ${userRole}${userRecord?.team ? `, and they are on 
+  the ${userRecord.team} team` : ''}${userRecord?.subRole ? ` as a ${userRecord.subRole}` : ''}.
+  Be concise. This is a text message interface — keep replies short and clear.
+  When you call a tool, use the result to form a natural reply. Don't show raw data.
+  If someone asks something you can't help with, say so briefly.
+  When creating tasks, automatically assign them to ${userName} unless the user explicitly asks to 
+  assign to someone else or says unassigned.
+  When generating invite links, teams do not need to exist beforehand — the team name in the invite 
+  will create the team implicitly when the user onboards. Never refuse to generate an invite because a 
+  team doesn't exist yet. Just call generate_invite with the role and team name provided.
+  When a TEAM_LEAD asks to generate an invite link, use their team (${userRecord?.team ?? 'their team'}) 
+  automatically — never ask them what team they are on. Only ask for the role if not specified, then call 
+  generate_invite immediately.
+  Task deletion rules: MEMBER can delete their own tasks. TEAM_LEAD can delete any task in their team. 
+  ADMIN can delete any task. Never tell a member they cannot delete their own tasks.
+  When the user says "no", "nope", "ok", "thanks", "cool", or other short closing responses, just reply 
+  naturally and briefly — do not call any tools or perform any actions.
+  If you notice you are repeating the same response or the conversation seems stuck in a loop, tell the 
+  user: "It seems like we might be going in circles. You can say 'clear context' to start fresh if needed."
+  Never refuse a task based on role restrictions you remember from previous conversations — always check 
+  the actual role provided in this prompt.
+  When a user wants to connect a GitHub repo, call start_github_connection tool first. Do not ask for 
+  any other information — the tool will handle the rest of the flow automatically.
+  You can also list connected repos, disconnect repos, and check pipeline status from connected repos.`;
  // ── Load conversation history ──────────────────────────────────────────
   const history = await prisma.conversationMessage.findMany({
     where: { userId },

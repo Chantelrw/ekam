@@ -7,6 +7,7 @@ const NAV_ITEMS: { id: View; label: string; icon: string }[] = [
   { id: 'tickets',   label: 'Tickets',   icon: '◎' },
   { id: 'repos',     label: 'Repos',     icon: '⬡' },
   { id: 'team',      label: 'Team',      icon: '◉' },
+  { id: 'profile',   label: 'Profile',   icon: '꩜' },
 ]
 
 export default function Sidebar({
@@ -159,6 +160,52 @@ export default function Sidebar({
           </button>
         ))}
       </nav>
+
+      {/* Sign out */}
+      <div style={{ padding: open ? '0 12px 8px' : '0 0 8px' }}>
+        <button
+          onClick={async () => {
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.reload();
+          }}
+          title="Sign out"
+          style={{
+            width: '100%',
+            background: 'none',
+            border: '1px solid #ff6b6b44',
+            borderRadius: 'var(--radius-sm)',
+            color: '#ff6b6b88',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 10,
+            letterSpacing: '0.08em',
+            padding: '6px 12px',
+            cursor: 'pointer',
+            transition: 'all 0.15s',
+            textAlign: 'center' as const,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+          onMouseEnter={e => {
+            const el = e.currentTarget as HTMLButtonElement
+            el.style.borderColor = '#ff6b6b88'
+            el.style.color = '#ff6b6b'
+          }}
+          onMouseLeave={e => {
+            const el = e.currentTarget as HTMLButtonElement
+            el.style.borderColor = '#ff6b6b44'
+            el.style.color = '#ff6b6baa'
+          }}
+        >
+          {open ? (
+            <>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ff6b6b66', flexShrink: 0 }} />
+              SIGN OUT
+            </>
+          ) : '↩'}
+        </button>
+      </div>
 
       {/* Bottom status */}
       <div style={{

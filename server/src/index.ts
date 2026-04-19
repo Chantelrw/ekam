@@ -24,6 +24,7 @@ import prisma from './db/prisma';
 import { startScheduler } from './jobs/scheduler';
 import { handleGithubWebhook } from './webhooks/github';
 import path from 'path';
+import session from 'express-session';
 
 dotenv.config();
 
@@ -31,6 +32,16 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
+app.use(session({
+  secret: process.env.SESSION_SECRET ?? 'ekam-dev-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  }
+}));
+
 app.use(express.static(path.join(__dirname, '../public')));
 
 app.use((req, res, next) => {
@@ -182,7 +193,39 @@ app.get('/api/invite/:token', async (req, res) => {
 
 // ── Dashboard REST API ───────────────────────────────────────────────────────
 app.get('/api/tasks', async (req, res) => {
+  const { userId, role, team, filter } = req.query;
+
+  let where: any = {};
+
+  if (filter === 'mine') {
+    // Everyone — just my tasks
+    where = {
+      OR: [
+        { assigneeId: userId },
+        { createdById: userId },
+      ]
+    };
+  } else if (role === 'MEMBER') {
+    // Members always only see their own
+    where = {
+      OR: [
+        { assigneeId: userId },
+        { createdById: userId },
+      ]
+    };
+  } else if (role === 'TEAM_LEAD' && team) {
+    // Team lead sees their team
+    where = {
+      OR: [
+        { assignee: { team: team as string } },
+        { createdBy: { team: team as string } },
+      ]
+    };
+  }
+  // SUPER_HERO and ADMIN with filter=team — no where clause, see everything
+
   const tasks = await prisma.task.findMany({
+    where,
     include: { assignee: { select: { name: true } } },
     orderBy: { createdAt: 'desc' }
   });
@@ -305,6 +348,69 @@ app.post('/api/digest/trigger', async (req, res) => {
   res.json({ ok: true, message: 'Digest triggered' });
   const { triggerDigestNow } = await import('./jobs/scheduler');
   await triggerDigestNow();
+});
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+app.post('/api/auth/login', async (req, res) => {
+  let { phone } = req.body;
+  if (!phone) return res.status(400).json({ error: 'Phone number required' });
+
+  // Normalise to E.164
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) {
+    phone = '+' + digits;
+  } else if (digits.length === 10) {
+    phone = '+1' + digits;
+  } else {
+    phone = '+' + digits;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { phone },
+    select: { id: true, name: true, role: true, phone: true, team: true }
+  });
+
+  if (!user) return res.status(401).json({ error: 'Phone number not recognised. Are you a Linq team member?' });
+
+  const allowedRoles = ['MEMBER', 'TEAM_LEAD', 'SUPER_HERO', 'ADMIN'];
+  if (!allowedRoles.includes(user.role)) {
+    return res.status(401).json({ error: 'Access restricted to Linq team members.' });
+  }
+
+  (req.session as any).userId = user.id;
+  (req.session as any).phone  = user.phone;
+  (req.session as any).role   = user.role;
+  (req.session as any).name   = user.name;
+  (req.session as any).team   = user.team; 
+
+  res.json({ ok: true, user: { name: user.name, role: user.role, team: user.team, id: user.id } });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.json({ ok: true });
+  });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const session = req.session as any;
+  if (!session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  res.json({ 
+    id: session.userId,
+    name: session.name, 
+    role: session.role, 
+    phone: session.phone,
+    team: session.team,
+  });
+});
+
+// ── Serve React client ────────────────────────────────────────────────────────
+const clientDist = path.join(__dirname, '../../client/dist');
+app.use(express.static(clientDist));
+
+
+app.get('/{*splat}', (req, res) => {
+  res.sendFile(path.join(clientDist, 'index.html'));
 });
 
 // ── Start ────────────────────────────────────────────────────────────────────

@@ -16,10 +16,20 @@ import TaskCard, { type Task } from './TaskCard'
 
 type Status = 'TODO' | 'WIP' | 'DONE'
 
-export default function Board() {
-  const [tasks, setTasks] = useState<Task[]>([])
+interface User {
+  id: string
+  name: string
+  role: string
+  team: string | null
+}
+
+export default function Board({ user }: { user: User }) {
+  const [tasks, setTasks]         = useState<Task[]>([])
   const [activeTask, setActiveTask] = useState<Task | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading]     = useState(true)
+  const [filter, setFilter]       = useState<'mine' | 'team'>('mine')
+
+  const canSeeTeam = ['TEAM_LEAD', 'SUPER_HERO', 'ADMIN'].includes(user.role)
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -29,14 +39,16 @@ export default function Board() {
 
   const fetchTasks = useCallback(async () => {
     try {
-      const { data } = await axios.get('http://localhost:3001/api/tasks')
+      const params: any = { userId: user.id, role: user.role, team: user.team }
+      if (filter === 'mine') params.filter = 'mine'
+      const { data } = await axios.get('/api/tasks', { params })
       setTasks(data)
     } catch (err) {
       console.error('Failed to fetch tasks:', err)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [filter, user.id, user.role, user.team])
 
   useEffect(() => {
     fetchTasks()
@@ -59,7 +71,6 @@ export default function Board() {
     const activeTask = tasks.find(t => t.id === activeId)
     if (!activeTask) return
 
-    // Dropped over a column
     if (['TODO', 'WIP', 'DONE'].includes(overId as string)) {
       const newStatus = overId as Status
       if (activeTask.status !== newStatus) {
@@ -70,7 +81,6 @@ export default function Board() {
       return
     }
 
-    // Dropped over another task
     const overTask = tasks.find(t => t.id === overId)
     if (!overTask) return
 
@@ -91,14 +101,11 @@ export default function Board() {
     const task = tasks.find(t => t.id === activeId)
     if (!task) return
 
-    // Persist status change to backend
     try {
-      await axios.patch(`http://localhost:3001/api/tasks/${activeId}`, {
-        status: task.status
-      })
+      await axios.patch(`/api/tasks/${activeId}`, { status: task.status })
     } catch (err) {
       console.error('Failed to update task:', err)
-      fetchTasks() // revert on error
+      fetchTasks()
     }
   }
 
@@ -107,45 +114,64 @@ export default function Board() {
   if (loading) {
     return (
       <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        color: 'var(--text-muted)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: 13,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        height: '100%', color: 'var(--text-muted)',
+        fontFamily: 'var(--font-mono)', fontSize: 13,
       }}>
         loading...
       </div>
     )
   }
 
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCorners}
-      onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
-      onDragEnd={handleDragEnd}
-    >
-      <div style={{
-        display: 'flex',
-        gap: 20,
-        height: '100%',
-        alignItems: 'flex-start',
-      }}>
-        {columns.map(status => (
-          <Column
-            key={status}
-            status={status}
-            tasks={tasks.filter(t => t.status === status)}
-          />
-        ))}
-      </div>
+  const teamLabel = user.role === 'TEAM_LEAD'
+    ? `${user.team ?? 'team'} team`
+    : 'All teams'
 
-      <DragOverlay>
-        {activeTask && <TaskCard task={activeTask} />}
-      </DragOverlay>
-    </DndContext>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
+
+      {/* Filter tabs — only for TEAM_LEAD and above */}
+      {canSeeTeam && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          {[
+            { id: 'mine' as const, label: 'My tasks' },
+            { id: 'team' as const, label: teamLabel },
+          ].map(f => (
+            <button key={f.id} onClick={() => setFilter(f.id)} style={{
+              background: filter === f.id ? 'var(--cyan-dim)' : 'none',
+              border: `1px solid ${filter === f.id ? 'var(--cyan-mid)' : 'var(--border-subtle)'}`,
+              borderRadius: 'var(--radius-sm)',
+              color: filter === f.id ? 'var(--cyan-bright)' : 'var(--text-muted)',
+              fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em',
+              padding: '5px 14px', cursor: 'pointer', transition: 'all 0.15s',
+            }}>
+              {f.label.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+      >
+        <div style={{ display: 'flex', gap: 20, height: '100%', alignItems: 'flex-start' }}>
+          {columns.map(status => (
+            <Column
+              key={status}
+              status={status}
+              tasks={tasks.filter(t => t.status === status)}
+            />
+          ))}
+        </div>
+
+        <DragOverlay>
+          {activeTask && <TaskCard task={activeTask} />}
+        </DragOverlay>
+      </DndContext>
+    </div>
   )
 }

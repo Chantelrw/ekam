@@ -9,6 +9,7 @@ const TITLES: Record<View, string> = {
   tickets:   'Support Tickets',
   team:      'Team',
   repos:     'Repositories',
+  profile:   'Profile',
 }
 
 interface Stats {
